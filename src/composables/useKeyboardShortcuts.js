@@ -10,7 +10,6 @@ export function useKeyboardShortcuts() {
     'g p': () => router.push('/publications'),
     'g j': () => router.push('/projects'),
     'g t': () => router.push('/teaching'),
-    'g b': () => router.push('/blog'),
     'g k': () => router.push('/books'),
     'g a': () => router.push('/awards'),
     '/': () => openSearch(),

@@ -146,18 +146,6 @@ const translations = {
       yourEmail: 'your@email.com',
       yourMessage: 'Your message...'
     },
-    // Blog page
-    blog: {
-      title: 'Thoughts',
-      featured: 'Featured',
-      continueReading: 'Continue reading →',
-      readMore: 'Read more →',
-      loadMore: 'Load More Posts',
-      stayConnected: 'Stay Connected',
-      subscribeText: 'Subscribe to receive updates on new research, publications, and insights',
-      subscribe: 'Subscribe',
-      minRead: 'min read'
-    },
     // Books page
     books: {
       title: 'Literary Journey',

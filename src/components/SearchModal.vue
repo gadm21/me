@@ -13,7 +13,7 @@
                 ref="searchInput"
                 v-model="searchQuery"
                 type="text"
-                placeholder="Search publications, research, blog posts..."
+                placeholder="Search publications, research, projects..."
                 class="w-full px-4 py-3 pr-12 bg-midnight dark:bg-midnight bg-pearl border border-slate dark:border-slate border-silver text-gray-300 dark:text-gray-300 text-gray-700 
                        placeholder-gray-500 dark:placeholder-gray-500 placeholder-gray-400 focus:border-sage-dark focus:outline-none transition-colors duration-300"
                 @input="performSearch"
@@ -103,13 +103,11 @@ const loading = ref(false)
 const quickLinks = [
   { path: '/publications', label: 'Recent Publications' },
   { path: '/research', label: 'Research Projects' },
-  { path: '/awards', label: 'Awards & Recognition' },
-  { path: '/blog', label: 'Latest Blog Posts' }
+  { path: '/awards', label: 'Awards & Recognition' }
 ]
 
 // Import data from your actual content
 import publicationsData from '@/data/publications.json'
-import blogData from '@/data/blog.json'
 import projectsData from '@/data/projects.json'
 
 // Build searchable content from actual data
@@ -127,17 +125,7 @@ const buildSearchableContent = () => {
     })
   })
   
-  // Add blog posts
-  blogData.forEach(post => {
-    content.push({
-      id: `blog-${post.id}`,
-      title: post.title,
-      description: post.excerpt,
-      type: 'Blog',
-      link: `/blog/${post.slug}`
-    })
-  })
-  
+
   // Add projects
   projectsData.forEach(project => {
     content.push({

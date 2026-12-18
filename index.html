@@ -2,22 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/assets/img/me.jpg" />
+    <link rel="apple-touch-icon" href="/assets/img/me.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>gadmohamed.com</title>
+    <meta name="description" content="Gad Gad - Building Thothcraft, private local-first AI. Ph.D. in Computer Science, Western University." />
+    <meta name="keywords" content="Gad Gad, Computer Science, PhD, Wi-Fi Sensing, Federated Learning, Differential Privacy, Western University" />
+    <meta name="author" content="Gad Gad" />
+    <meta name="theme-color" content="#2dd4bf" />
+    
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://gadmohamed.com/" />
+    <meta property="og:title" content="Gad Gad - Building Thothcraft" />
+    <meta property="og:description" content="Private, local-first AI for your home and devices. Ph.D. in Computer Science, Western University." />
+    <meta property="og:image" content="/assets/img/me.jpg" />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://gadmohamed.com/" />
+    <meta property="twitter:title" content="Gad Gad - Building Thothcraft" />
+    <meta property="twitter:description" content="Private, local-first AI for your home and devices. Ph.D. in Computer Science, Western University." />
+    <meta property="twitter:image" content="/assets/img/me.jpg" />
+    
+    <title>Gad Gad - Building Thothcraft</title>
+    
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Gad Gad",
+      "url": "https://gadmohamed.com",
+      "jobTitle": "Founder, Thothcraft",
+      "description": "Founder of Thothcraft. Ph.D. in Computer Science, specializing in Wi-Fi Sensing, Federated Learning, and Differential Privacy",
+      "knowsAbout": ["Wi-Fi Sensing", "Federated Learning", "Differential Privacy", "Computer Science", "Machine Learning"],
+      "affiliation": {
+        "@type": "Organization",
+        "name": "Western University"
+      },
+      "sameAs": [
+        "https://gadmohamed.com"
+      ]
+    }
+    </script>
+    
+    <!-- Comprehensive Structured Data -->
+    <script type="application/ld+json" src="/structured-data.json"></script>
+    
+    <!-- Umami Analytics (privacy-friendly, no cookies) -->
+    <script defer src="https://cloud.umami.is/script.js" data-website-id="deda57ef-759f-4fdc-bcdc-b842988c2343"></script>
   </head>
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
     <script>
-      // Unregister any previously installed service worker and drop its caches.
+      // Register Service Worker for PWA
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations()
-          .then(regs => regs.forEach(reg => reg.unregister()))
-          .catch(() => {});
-        if (window.caches && caches.keys) {
-          caches.keys().then(keys => keys.forEach(k => caches.delete(k))).catch(() => {});
-        }
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then(reg => console.log('SW registered'))
+            .catch(err => console.log('SW registration failed:', err));
+        });
       }
     </script>
   </body>

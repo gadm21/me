@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Gad Gad - Blog</title>
+    <description>Ph.D. Student in Computer Science specializing in Wi-Fi Sensing, Federated Learning, and Differential Privacy</description>
+    <link>https://gadmohamed.com/</link>
+    <atom:link href="https://gadmohamed.com/rss.xml" rel="self" type="application/rss+xml"/>
+    <language>en-us</language>
+    <lastBuildDate>Fri, 18 Dec 2026 19:28:13 GMT</lastBuildDate>
+    <generator>Gad Gad Blog Generator</generator>
+    <managingEditor>gad@gadmohamed.com (Gad Gad)</managingEditor>
+    <webMaster>gad@gadmohamed.com (Gad Gad)</webMaster>
+
+  </channel>
+</rss>

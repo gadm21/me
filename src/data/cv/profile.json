@@ -1,0 +1,22 @@
+{
+  "name": "Gad Gad",
+  "title": "Founder, Thothcraft",
+  "institution": "Ph.D. in Computer Science, Western University",
+  "email": "gmohamed@uwo.ca",
+  "github": "https://github.com/gadm21",
+  "scholar": "https://scholar.google.com/citations?user=bZRYJuAAAAAJ&hl=en",
+  "linkedin": "https://www.linkedin.com/in/gadm/",
+  "location": "London, ON, Canada",
+  "bio": {
+    "short": "Building Thothcraft — private, local-first AI for homes and devices. Recently completed a Ph.D. in Computer Science at Western University on privacy-preserving machine learning, federated learning, and Wi-Fi sensing.",
+    "full": "Gad Gad is the founder of Thothcraft, a private AI ecosystem spanning apps, IoT devices, and an edge/cloud Brain layer. He recently completed his Ph.D. in Computer Science at Western University, Canada, where his research focused on privacy-preserving machine learning, Wi-Fi sensing, and federated learning. He holds a Master's degree from Lakehead University and a Bachelor's in Computer Engineering from Nile University, Egypt. His work has been published in venues including IEEE INFOCOM and ACM Computing Surveys."
+  },
+  "stats": {
+    "yearsTeaching": 3,
+    "publications": 18,
+    "hIndex": 9,
+    "venues": 8,
+    "citations": 213,
+    "yearsExperience": 4
+  }
+}

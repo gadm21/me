@@ -139,7 +139,6 @@ const navItems = computed(() => {
     { name: 'Research', path: '/research', label: t('nav.research') },
     { name: 'Publications', path: '/publications', label: t('nav.publications') },
     { name: 'Projects', path: '/projects', label: t('nav.projects') },
-    { name: 'Blog', path: '/blog', label: t('nav.blog') },
     { name: 'Contact', path: '/contact', label: t('nav.contact') }
   ]
 })
