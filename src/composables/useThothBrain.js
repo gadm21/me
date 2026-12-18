@@ -101,17 +101,22 @@ async function pkceChallenge(verifier) {
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-// Exchange the broker auth code for the Google id_token.
+// Exchange the broker auth code for the Google id_token. Routed through
+// the same-origin /api/auth-token proxy because api.thothcraft.com does
+// not allow CORS from this site's origin.
 async function exchangeAuthCode(code, codeVerifier) {
-  const body = new URLSearchParams({
-    grant_type: 'authorization_code',
-    code,
-    redirect_uri: `${window.location.origin}/auth/callback`,
-    code_verifier: codeVerifier,
-  })
   let res
   try {
-    res = await fetch(`${CLOUD_BRAIN}/v1/auth/token`, { method: 'POST', body })
+    res = await fetch('/api/auth-token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: `${window.location.origin}/auth/callback`,
+        code_verifier: codeVerifier,
+      }),
+    })
   } catch (err) {
     throw new EdgeBrainError('network', `Sign-in service unreachable: ${err.message}`)
   }
