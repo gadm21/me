@@ -2,24 +2,37 @@
 //
 // Two backends, selected by sign-in state:
 //  - Edge brain: the visitor's local Thothcraft brain (default
-//    http://127.0.0.1:18000). POST v1/edge/session exchanges the edge
-//    access key for a bearer token; POST v2/messages drives the agent.
-//    Contract mirrors thothcraft-apps web/extension edge-client.js
-//    (server/edge.py + server/v1).
+//    http://127.0.0.1:18000). Sign-in is Google OAuth through the cloud
+//    brain's broker (v1/auth/authorize + PKCE -> v1/auth/token), then the
+//    returned Google id_token is exchanged for a Firebase ID token via
+//    Identity Toolkit. POST v2/messages with that token drives the agent
+//    (server/edge.py + server/firebase_auth.py contract — same as the
+//    desktop app).
 //  - Cloud brain: https://api.thothcraft.com — its /v1/chat endpoint
 //    proxies OpenAI cloud. The website calls it through the same-origin
 //    /api/chat serverless proxy so credentials stay server-side.
 
 import { ref, computed } from 'vue'
 
+const CLOUD_BRAIN = 'https://api.thothcraft.com'
 const SESSION_KEY = 'thoth_edge_session'
+const OAUTH_PENDING_KEY = 'thoth_oauth_pending'
+const OAUTH_RESULT_KEY = 'thoth_oauth_result'
+const OAUTH_MESSAGE_TYPE = 'thoth-google-auth'
+const POPUP_TIMEOUT_MS = 5 * 60 * 1000
+
 export const DEFAULT_EDGE_ENDPOINT = 'http://127.0.0.1:18000'
+
+// Firebase web config for the Thothcraft project (based-hardware). The
+// apiKey is a public project identifier — same key the iOS/Android apps
+// ship. Override via VITE_FIREBASE_* env vars if needed.
+const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyD9dzBdglc7IO9pPDIOvqnCoTis_xKkkC8'
 
 export class EdgeBrainError extends Error {
   constructor(kind, message) {
     super(message)
     this.name = 'EdgeBrainError'
-    this.kind = kind // credentials | malformed | unavailable | network
+    this.kind = kind // credentials | malformed | unavailable | network | cancelled
   }
 }
 
@@ -47,9 +60,137 @@ function loadSession() {
     const raw = sessionStorage.getItem(SESSION_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (parsed && parsed.endpoint && parsed.token) return parsed
+    if (parsed && parsed.endpoint && parsed.refreshToken) return parsed
   } catch { /* ignore */ }
   return null
+}
+
+const stored = loadSession()
+const endpoint = ref(stored?.endpoint || DEFAULT_EDGE_ENDPOINT)
+const refreshToken = ref(stored?.refreshToken || null)
+const idToken = ref(stored?.idToken || null)
+const idTokenExpiresAt = ref(stored?.idTokenExpiresAt || 0)
+const accountEmail = ref(stored?.email || '')
+
+const persist = () => {
+  try {
+    if (refreshToken.value) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        endpoint: endpoint.value,
+        refreshToken: refreshToken.value,
+        idToken: idToken.value,
+        idTokenExpiresAt: idTokenExpiresAt.value,
+        email: accountEmail.value,
+      }))
+    } else {
+      sessionStorage.removeItem(SESSION_KEY)
+    }
+  } catch { /* private mode etc. */ }
+}
+
+// ── Google OAuth via the cloud-brain broker ────────────────────────────────
+
+function randomToken(bytes = 48) {
+  const buf = new Uint8Array(bytes)
+  crypto.getRandomValues(buf)
+  return btoa(String.fromCharCode(...buf)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function pkceChallenge(verifier) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+// Exchange the broker auth code for the Google id_token.
+async function exchangeAuthCode(code, codeVerifier) {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: `${window.location.origin}/auth/callback`,
+    code_verifier: codeVerifier,
+  })
+  let res
+  try {
+    res = await fetch(`${CLOUD_BRAIN}/v1/auth/token`, { method: 'POST', body })
+  } catch (err) {
+    throw new EdgeBrainError('network', `Sign-in service unreachable: ${err.message}`)
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.id_token) {
+    throw new EdgeBrainError('credentials', data.detail || 'Google sign-in exchange failed')
+  }
+  return data.id_token
+}
+
+// Google id_token -> Firebase ID token (Identity Toolkit signInWithIdp,
+// the same call the Firebase SDK's signInWithCredential issues).
+async function firebaseSignIn(googleIdToken) {
+  let res
+  try {
+    res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${FIREBASE_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestUri: `${window.location.origin}/auth/callback`,
+          postBody: `id_token=${encodeURIComponent(googleIdToken)}&providerId=google.com`,
+          returnSecureToken: true,
+          returnIdpCredential: true,
+        }),
+      },
+    )
+  } catch (err) {
+    throw new EdgeBrainError('network', `Sign-in service unreachable: ${err.message}`)
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.idToken) {
+    const reason = data.error?.message || 'Google sign-in failed'
+    throw new EdgeBrainError('credentials', reason === 'OPERATION_NOT_ALLOWED' || reason === 'ADMIN_ONLY_OPERATION'
+      ? 'Google sign-in is not enabled on the Thothcraft account'
+      : reason)
+  }
+  idToken.value = data.idToken
+  refreshToken.value = data.refreshToken
+  idTokenExpiresAt.value = Date.now() + Number(data.expiresIn || 3600) * 1000
+  accountEmail.value = data.email || ''
+  persist()
+}
+
+// Refresh the Firebase ID token (~1h lifetime).
+async function ensureIdToken() {
+  if (!refreshToken.value) {
+    throw new EdgeBrainError('credentials', 'Not signed in')
+  }
+  if (idToken.value && Date.now() < idTokenExpiresAt.value - 60_000) {
+    return idToken.value
+  }
+  let res
+  try {
+    res = await fetch(
+      `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: refreshToken.value }),
+      },
+    )
+  } catch (err) {
+    throw new EdgeBrainError('network', `Token refresh failed: ${err.message}`)
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data.id_token) {
+    refreshToken.value = null
+    idToken.value = null
+    persist()
+    throw new EdgeBrainError('credentials', 'Your session expired — sign in again')
+  }
+  idToken.value = data.id_token
+  refreshToken.value = data.refresh_token || refreshToken.value
+  idTokenExpiresAt.value = Date.now() + Number(data.expires_in || 3600) * 1000
+  persist()
+  return idToken.value
 }
 
 function decodeBase64(value) {
@@ -117,64 +258,85 @@ function parseMessageStream(raw) {
   throw new EdgeBrainError('unavailable', 'Edge brain returned no answer')
 }
 
-const stored = loadSession()
-const endpoint = ref(stored?.endpoint || '')
-const token = ref(stored?.token || null)
-
-const persist = () => {
-  try {
-    if (token.value && endpoint.value) {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ endpoint: endpoint.value, token: token.value }))
-    } else {
-      sessionStorage.removeItem(SESSION_KEY)
-    }
-  } catch { /* private mode etc. */ }
-}
-
 export function useThothBrain() {
-  const signedIn = computed(() => Boolean(token.value))
+  const signedIn = computed(() => Boolean(refreshToken.value))
 
-  async function signIn(endpointRaw, secret) {
+  // Popup-based Google sign-in. The callback page posts the auth code back
+  // via postMessage (and localStorage as a fallback for blocked messaging).
+  async function signInWithGoogle(endpointRaw) {
     const ep = normalizeEndpoint(endpointRaw)
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 10_000)
-    let res
+    const verifier = randomToken(48)
+    const challenge = await pkceChallenge(verifier)
+    const state = randomToken(24)
+    const redirectUri = `${window.location.origin}/auth/callback`
     try {
-      res = await fetch(`${ep}/v1/edge/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secret }),
-        signal: controller.signal,
-      })
-    } catch (err) {
-      throw new EdgeBrainError('network', `Edge brain unreachable: ${err.message}`)
-    } finally {
-      clearTimeout(timer)
+      sessionStorage.setItem(OAUTH_PENDING_KEY, JSON.stringify({ verifier, state, t: Date.now() }))
+      localStorage.removeItem(OAUTH_RESULT_KEY)
+    } catch { /* ignore */ }
+
+    const params = new URLSearchParams({
+      provider: 'google',
+      redirect_uri: redirectUri,
+      state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    })
+    const url = `${CLOUD_BRAIN}/v1/auth/authorize?${params}`
+    const popup = window.open(url, 'thoth-google-signin', 'width=520,height=680,menubar=no,toolbar=no')
+    if (!popup) {
+      throw new EdgeBrainError('cancelled', 'The sign-in popup was blocked — allow popups and retry')
     }
-    if (res.status === 401 || res.status === 403) {
-      throw new EdgeBrainError('credentials', 'Wrong access key')
-    }
-    if (!res.ok) {
-      throw new EdgeBrainError('unavailable', `Edge brain returned ${res.status}`)
-    }
-    const data = await res.json()
-    if (!data.access_token) {
-      throw new EdgeBrainError('malformed', 'Edge brain returned no token')
+
+    const result = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => cleanup(new EdgeBrainError('cancelled', 'Sign-in timed out')), POPUP_TIMEOUT_MS)
+      const poll = setInterval(() => {
+        try {
+          const raw = localStorage.getItem(OAUTH_RESULT_KEY)
+          if (raw) {
+            localStorage.removeItem(OAUTH_RESULT_KEY)
+            const data = JSON.parse(raw)
+            if (data && data.state === state) return cleanup(null, data)
+          }
+        } catch { /* ignore */ }
+        if (popup.closed) return cleanup(new EdgeBrainError('cancelled', 'Sign-in was cancelled'))
+      }, 400)
+      const onMessage = (event) => {
+        if (event.origin !== window.location.origin) return
+        const data = event.data
+        if (data && data.type === OAUTH_MESSAGE_TYPE && data.state === state) cleanup(null, data)
+      }
+      window.addEventListener('message', onMessage)
+      const cleanup = (err, data) => {
+        clearTimeout(timeout)
+        clearInterval(poll)
+        window.removeEventListener('message', onMessage)
+        try { popup.close() } catch { /* already closed */ }
+        err ? reject(err) : resolve(data)
+      }
+    })
+
+    sessionStorage.removeItem(OAUTH_PENDING_KEY)
+    if (result.error) {
+      throw new EdgeBrainError('credentials', String(result.error))
     }
     endpoint.value = ep
-    token.value = data.access_token
-    persist()
+    const googleIdToken = await exchangeAuthCode(result.code, verifier)
+    await firebaseSignIn(googleIdToken)
   }
 
   function signOut() {
-    token.value = null
+    refreshToken.value = null
+    idToken.value = null
+    idTokenExpiresAt.value = 0
+    accountEmail.value = ''
     persist()
   }
 
   async function edgeChat(text, { chatSessionId = 'website', context } = {}) {
-    if (!token.value || !endpoint.value) {
-      throw new EdgeBrainError('credentials', 'Not signed in to an edge brain')
+    if (!signedIn.value) {
+      throw new EdgeBrainError('credentials', 'Not signed in')
     }
+    const bearer = await ensureIdToken()
     const params = new URLSearchParams({ chat_session_id: chatSessionId })
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 190_000)
@@ -184,7 +346,7 @@ export function useThothBrain() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token.value}`,
+          Authorization: `Bearer ${bearer}`,
         },
         body: JSON.stringify({ text, ...(context ? { context } : {}) }),
         signal: controller.signal,
@@ -203,5 +365,33 @@ export function useThothBrain() {
     return parseMessageStream(await res.text())
   }
 
-  return { endpoint, token, signedIn, signIn, signOut, edgeChat }
+  return { endpoint, accountEmail, signedIn, signInWithGoogle, signOut, edgeChat }
+}
+
+// The /auth/callback view calls this: verifies state, notifies the opener
+// via postMessage + localStorage, and reports whether it worked.
+export function completeOAuthCallback(search) {
+  const params = new URLSearchParams(search)
+  const data = {
+    type: OAUTH_MESSAGE_TYPE,
+    code: params.get('code'),
+    state: params.get('state'),
+    error: params.get('error'),
+  }
+  let pending = null
+  try {
+    pending = JSON.parse(sessionStorage.getItem(OAUTH_PENDING_KEY) || 'null')
+    sessionStorage.removeItem(OAUTH_PENDING_KEY)
+  } catch { /* ignore */ }
+  if (!data.state || (pending && pending.state !== data.state)) {
+    return { ok: false, reason: 'expired' }
+  }
+  const target = window.location.origin
+  if (window.opener && !window.opener.closed) {
+    try { window.opener.postMessage(data, target) } catch { /* ignore */ }
+  }
+  try {
+    localStorage.setItem(OAUTH_RESULT_KEY, JSON.stringify(data))
+  } catch { /* ignore */ }
+  return { ok: true, error: data.error || null }
 }

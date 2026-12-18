@@ -53,30 +53,24 @@
           </div>
         </div>
 
-        <!-- Edge brain sign-in -->
+        <!-- Edge brain sign-in (Google) -->
         <div v-if="signInOpen && !edgeSignedIn" class="edge-signin">
-          <p class="signin-hint">Connect to your Thothcraft edge brain to chat with its agent</p>
+          <p class="signin-hint">Sign in with Google to chat with your Thothcraft edge brain's agent</p>
           <input
             v-model="edgeEndpointInput"
             type="text"
             class="signin-field"
             placeholder="Edge brain address"
           />
-          <input
-            v-model="edgeSecret"
-            type="password"
-            class="signin-field"
-            placeholder="Edge access key"
-            @keyup.enter="signInToEdge"
-          />
-          <button class="signin-submit" @click="signInToEdge" :disabled="signingIn">
-            {{ signingIn ? 'Signing in…' : 'Sign in' }}
+          <button class="signin-submit google-btn" @click="signInToEdge" :disabled="signingIn">
+            <svg class="google-mark" viewBox="0 0 24 24" width="16" height="16"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.21-2.46H12v4.65h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.27-2.09 3.57-5.17 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.07.72-2.44 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28V6.63H1.29a12 12 0 0 0 0 10.74l3.98-3.09z"/><path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.09C6.22 6.87 8.87 4.76 12 4.76z"/></svg>
+            {{ signingIn ? 'Waiting for Google…' : 'Continue with Google' }}
           </button>
           <p v-if="signInError" class="signin-error">{{ signInError }}</p>
         </div>
         <div v-else-if="edgeSignedIn" class="edge-badge">
           <span class="status-dot"></span>
-          {{ edgeEndpoint }}
+          {{ edgeEmail || edgeEndpoint }}
         </div>
 
         <!-- Messages -->
@@ -469,26 +463,20 @@ watch(messages, saveMessages, { deep: true })
 // Routing: signed-in visitors talk to their local Thothcraft edge brain
 // (/v2/messages); everyone else goes through /api/chat → the cloud brain
 // (/v1/chat → OpenAI cloud). VITE_CHAT_API_URL overrides the proxy endpoint.
-const { signedIn: edgeSignedIn, endpoint: edgeEndpoint, signIn: edgeSignIn, signOut: edgeSignOut, edgeChat } = useThothBrain()
+const { signedIn: edgeSignedIn, endpoint: edgeEndpoint, accountEmail: edgeEmail, signInWithGoogle, signOut: edgeSignOut, edgeChat } = useThothBrain()
 const CLOUD_CHAT_URL = import.meta.env.VITE_CHAT_API_URL || '/api/chat'
 
 const signInOpen = ref(false)
 const edgeEndpointInput = ref(edgeEndpoint.value || DEFAULT_EDGE_ENDPOINT)
-const edgeSecret = ref('')
 const signingIn = ref(false)
 const signInError = ref('')
 
 const signInToEdge = async () => {
-  if (!edgeSecret.value.trim()) {
-    signInError.value = 'Enter your edge access key'
-    return
-  }
   signingIn.value = true
   signInError.value = ''
   try {
-    await edgeSignIn(edgeEndpointInput.value, edgeSecret.value.trim())
+    await signInWithGoogle(edgeEndpointInput.value)
     signInOpen.value = false
-    edgeSecret.value = ''
     messages.value.push({
       role: 'assistant',
       content: "Signed in — I'm now answering through your Thothcraft edge brain."
@@ -914,6 +902,20 @@ onUnmounted(() => {
 .signin-submit:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #dadce0;
+}
+
+.google-btn:hover:not(:disabled) {
+  background: #f7f8f8;
 }
 
 .signin-error {
