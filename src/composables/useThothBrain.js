@@ -23,10 +23,9 @@ const POPUP_TIMEOUT_MS = 5 * 60 * 1000
 
 export const DEFAULT_EDGE_ENDPOINT = 'http://127.0.0.1:18000'
 
-// Firebase web config for the Thothcraft project (based-hardware). The
-// apiKey is a public project identifier — same key the iOS/Android apps
-// ship. Override via VITE_FIREBASE_* env vars if needed.
-const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyD9dzBdglc7IO9pPDIOvqnCoTis_xKkkC8'
+// Firebase web config for the Thothcraft project — public client config,
+// same key the Thothcraft apps ship (thothcraft-companion firebase.js).
+const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBJnUnXUCvujOiqzFynSxH3jeYTXJBEd-I'
 
 export class EdgeBrainError extends Error {
   constructor(kind, message) {
