@@ -7,7 +7,7 @@
       :class="{ 'chat-open': isOpen }"
       :title="isOpen ? 'Close Thoth' : 'Chat with Thoth'"
     >
-      <div v-if="!isOpen" class="thoth-icon">𓂀</div>
+      <div v-if="!isOpen" class="thoth-icon"><img src="/assets/thothcraft-icon.png" alt="Thoth" /></div>
       <svg v-else class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
       </svg>
@@ -19,7 +19,7 @@
         <!-- Header -->
         <div class="chat-header">
           <div class="flex items-center gap-3">
-            <div class="thoth-avatar">𓂀</div>
+            <div class="thoth-avatar"><img src="/assets/thothcraft-icon.png" alt="" /></div>
             <div class="header-info">
               <span class="thoth-name">Thoth</span>
               <span class="thoth-status">
@@ -77,7 +77,7 @@
         <div ref="messagesContainer" class="chat-messages">
           <!-- Welcome message with hints (only show when no messages) -->
           <div v-if="messages.length === 0" class="welcome-section">
-            <div class="welcome-icon">𓂀</div>
+            <div class="welcome-icon"><img src="/assets/thothcraft-icon.png" alt="Thoth" /></div>
             <h3 class="welcome-title">{{ t('chat.welcome') }}</h3>
             <p class="welcome-subtitle">{{ t('chat.subtitle') }}</p>
             
@@ -103,7 +103,7 @@
             class="message"
             :class="msg.role"
           >
-            <div v-if="msg.role === 'assistant'" class="message-avatar">𓂀</div>
+            <div v-if="msg.role === 'assistant'" class="message-avatar"><img src="/assets/thothcraft-icon.png" alt="" /></div>
             <div class="message-content">
               <p>{{ msg.content }}</p>
             </div>
@@ -111,7 +111,7 @@
           
           <!-- Typing indicator -->
           <div v-if="isTyping" class="message assistant">
-            <div class="message-avatar">𓂀</div>
+            <div class="message-avatar"><img src="/assets/thothcraft-icon.png" alt="" /></div>
             <div class="message-content typing">
               <span class="dot"></span>
               <span class="dot"></span>
@@ -670,8 +670,14 @@ onUnmounted(() => {
 }
 
 .thoth-icon {
-  font-size: 28px;
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+}
+
+.thoth-icon img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: block;
 }
 
 .chat-window {
@@ -703,12 +709,19 @@ onUnmounted(() => {
 .thoth-avatar {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #2dd4bf 0%, #14b8a6 100%);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.thoth-avatar img,
+.message-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.thoth-avatar {
   box-shadow: 0 2px 8px rgba(45, 212, 191, 0.3);
 }
 
@@ -950,9 +963,16 @@ onUnmounted(() => {
 }
 
 .welcome-icon {
-  font-size: 48px;
   margin-bottom: 12px;
   filter: drop-shadow(0 4px 8px rgba(45, 212, 191, 0.3));
+}
+
+.welcome-icon img {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  display: block;
+  margin: 0 auto;
 }
 
 .welcome-title {
@@ -1064,7 +1084,7 @@ onUnmounted(() => {
   width: 28px;
   height: 28px;
   min-width: 28px;
-  background: linear-gradient(135deg, #2dd4bf 0%, #14b8a6 100%);
+  overflow: hidden;
   border-radius: 50%;
   display: flex;
   align-items: center;
